@@ -1,114 +1,69 @@
-# Decentralized Course Archive: Web3 Academic Resource Management
+# Decentralized Course Archive
 
-The Decentralized Course Archive is a Web3 application (dApp) engineered for secure,
-transparent, and censorship-resistant preservation of academic curricula and pedagogical resources.
-The system leverages the Ethereum blockchain and the InterPlanetary File System (IPFS)
-to achieve cryptographic data sovereignty, immutability, and decentralized access governance.
+A dApp for storing and sharing university course material on Ethereum and IPFS. Course files live on IPFS; their hashes, owners, visibility and access lists live in a Solidity contract. Users sign in with MetaMask, and the contract decides what each role can do.
 
----
+The contract and the UI are written in French (function names such as `deposerCours`, UI labels), since the target users are students and teachers of a French-speaking institution.
 
-## Technical Architecture
+## How it fits together
 
-```text
-+---------------------------------------------------------------+
-|                      Client Presentation                      |
-|   React.js Single-Page Application (course-archive-frontend)  |
-+---------------------------------------------------------------+
-            |                                       |
-            | EIP-1193 RPC                          | Pinning Gateway (REST)
-            v                                       v
-+-----------------------+               +-----------------------+
-|  MetaMask Provider    |               |  IPFS Storage Network |
-|  - Cryptographic Auth |               |  - Content Addressed  |
-|  - Transaction Sign   |               |  - Immutable CIDs     |
-+-----------------------+               +-----------------------+
-            |                                       ^
-            v                                       | (IPFS CID Mapping)
-+---------------------------------------------------+-----------+
-|                     On-Chain Smart Contract                   |
-|   Solidity ^0.8.x (course-archive/contracts)                  |
-|   - Granular RBAC (Admin, Teacher, Student)                   |
-|   - Immutable Resource Registry (Title, Faculty, IPFS CID)   |
-|   - Event Emission for Verifiable Audit Logging               |
-+---------------------------------------------------------------+
-```
+- **Contract** (`course-archive/contracts/CourseArchive.sol`, Solidity 0.8.0): four roles (`Aucun`, `Enseignant`, `Etudiant`, `Administrateur`), a registry of courses (title, IPFS hash, owner, public flag, study track), and per-course authorization lists.
+- **Frontend** (`course-archive-frontend/`): React 19 app using `web3` 4.x and `ipfs-http-client`. Course files are opened through the Pinata IPFS gateway.
+- **Audit trail**: state changes emit events (`CoursDepose`, `CoursModifie`, `CoursSupprime`, `AutorisationCoursModifiee`, `RoleMisAJour`, `FiliereAjoutee`, `FiliereSupprimee`, and others).
 
----
+## What each role can do
 
-## Core Implementations
+| Role | Capabilities |
+| :--- | :--- |
+| Administrator | Initialize the admin account, add or remove study tracks (filieres), assign roles and tracks to addresses, edit or delete any course |
+| Teacher | Upload courses, edit or delete own courses, grant or revoke access per address |
+| Student | Browse and open public courses and courses they are authorized for |
 
-### 1. Decentralized Identity & Access Governance (RBAC)
-- **Cryptographic Sign-In:** Password-less authentication leveraging asymmetric ECDSA key pairs through MetaMask.
-- **On-Chain Access Matrix:** Enforces granular role-based permissions (Administrator, Faculty, Enrolled Student) directly inside smart contract modifiers.
+The frontend components match these flows: `AdminPanel`, `TeacherPanel`, `TeacherList`, `CoursesList`, `FilierePage`, `MyCoursesPage`, `TransactionHistory`.
 
-### 2. Hybrid Storage Architecture
-- **On-Chain Metadata Persistence:** Retains metadata (hashes, course codes, timestamps, author public addresses) on the Ethereum blockchain for deterministic indexing.
-- **Off-Chain IPFS Content Addressing:** Preserves large course syllabi, slides, and datasets across distributed IPFS nodes, referencing them via immutable cryptographic CIDs.
-
-### 3. Event-Driven Auditing
-- **EVM Event Emission:** Broadcasts Solidity events (`CourseUploaded`, `AccessGranted`, `ResourceRevoked`) to provide an immutable and publicly verifiable audit trail.
-
----
-
-## Project Structure
+## Repository layout
 
 ```text
-decentralized-course-archive/
-├── README.md                          # Technical specification and system architecture
-├── package.json                       # Workspace dependency configuration
-├── course-archive/                    # Truffle smart contract suite
-│   ├── contracts/                     # Solidity smart contract sources (.sol)
-│   ├── migrations/                    # Deployment migration scripts
-│   └── truffle-config.js              # Network configurations (Ganache, Sepolia)
-└── course-archive-frontend/           # Decentralized client interface
-    ├── src/                           # React components, Web3 hooks, and contract ABIs
-    └── package.json                   # Frontend dependencies (React, Web3.js)
+course-archive/             Truffle project
+  contracts/CourseArchive.sol
+  migrations/2_deploy_contracts.js
+  test/course_archive.test.js
+  truffle-config.js         "ganache" network on 127.0.0.1:7545
+course-archive-frontend/    React app (Create React App)
+  src/components/           Admin, teacher, courses, track and history views
+  src/CourseArchive.json    Contract ABI used by the UI
+package.json                Root dev tools: ganache, chai, OpenZeppelin test helpers
 ```
 
----
+## Run it locally
 
-## Deployment & Setup
+Prerequisites: Node.js, npm, Truffle, Ganache (listening on port 7545), and the MetaMask browser extension.
 
-### Prerequisites
-- Node.js 18+ & npm
-- Truffle Suite (`npm install -g truffle`)
-- Ganache (Local Blockchain CLI or Desktop)
-- MetaMask Browser Extension
-
-### 1. Deploy Smart Contracts
 ```bash
 git clone git@github.com:ind4x/decentralized-course-archive.git
 cd decentralized-course-archive/course-archive
 truffle migrate --reset
 ```
 
-### 2. Launch Client Interface
+Then start the frontend:
+
 ```bash
 cd ../course-archive-frontend
 npm install
 npm start
 ```
-Open `http://localhost:3000` and connect your MetaMask wallet to the local Ganache RPC endpoint (`http://127.0.0.1:7545` or `8545`).
 
----
+Open `http://localhost:3000` and point MetaMask at the Ganache RPC endpoint. If you redeploy the contract, make sure the frontend uses the new address and ABI (`src/CourseArchive.json`).
 
-## Technology Stack
-
-- **Smart Contracts:** Solidity ^0.8.x
-- **Development & Testing:** Truffle Suite, Ganache
-- **Blockchain Bridge:** Web3.js
-- **Distributed Storage:** IPFS (InterPlanetary File System)
-- **Frontend Framework:** React.js, SCSS
-- **Wallet Standard:** MetaMask (EIP-1193)
-
----
+Contract tests are in `course-archive/test/course_archive.test.js`.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
+MIT. See [LICENSE](LICENSE).
 
 ## Author
 
-- **Author:** Youssef Fellah ([ind4x_](https://github.com/ind4x))
+Youssef Fellah (ind4x_) - https://github.com/ind4x
+
+## Collaborators
+
+- dohaa46 - https://github.com/dohaa46
